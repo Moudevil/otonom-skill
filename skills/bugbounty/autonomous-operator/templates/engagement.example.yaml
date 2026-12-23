@@ -1,0 +1,9 @@
+# Engagement metadata — <root>/engagements/<program>/engagement.yaml
+program: example
+created: "2026-01-01T00:00:00Z"
+status: active            # active | paused | done
+# Free-form operator notes carried across ticks.
+notes: ""
+# Optional: where to send progress pings if you wire up a notifier (Telegram,
+# etc.). Leave empty for silent operation.
+notify: ""

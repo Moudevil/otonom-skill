@@ -1,0 +1,70 @@
+# =============================================================================
+#  SCOPE TEMPLATE  —  copy to  <root>/engagements/<program>/scope.yaml
+#  then fill it from the program's official policy page BEFORE running.
+#
+#  SAFETY MODEL (enforced by bb.py):
+#    * DEFAULT-DENY: anything not clearly matched by an in_scope rule is treated
+#      as OUT of scope and will be skipped automatically.
+#    * OUT-OF-SCOPE WINS: an out_of_scope match always beats an in_scope match.
+#    * Wildcards: "*.example.com" matches example.com and any sub-label
+#      (a.example.com, a.b.example.com) but NOT "example.com.evil.com".
+#    * IPs accept single addresses or CIDR ranges (203.0.113.0/24).
+#    * After editing, ALWAYS run:  bb.py scope-show <program>
+#      and check the printed counts match what you intended.
+#
+#  Only ever test assets you are AUTHORISED to test under this program.
+# =============================================================================
+
+program: example                       # short id, matches the engagement name
+platform: hackerone                    # hackerone | bugcrowd | intigriti | yeswehack | private
+program_url: "https://hackerone.com/example"   # the policy page you copied this from
+
+in_scope:
+  # Apex + wildcard domains that are explicitly in scope.
+  domains:
+    - example.com
+    - "*.example.com"
+  # In-scope IPs / ranges (only if the program lists them).
+  ips:
+    - 203.0.113.0/24
+  # Specific in-scope URLs/apps (host is what matters for gating).
+  urls:
+    - https://api.example.com
+  # Mobile / desktop apps — tracked for manual notes, not auto-scanned.
+  apps:
+    - com.example.android
+
+out_of_scope:
+  # These override in_scope. List everything the program excludes.
+  domains:
+    - blog.example.com
+    - "*.sandbox.example.com"
+    - "*.test.example.com"
+  ips: []
+  urls:
+    - https://status.example.com
+
+rules:
+  # Global throttle. The operator never exceeds this. Keep it polite.
+  max_rps: 5
+  # Hard safety switch. Keep true. The operator refuses destructive tests.
+  non_destructive_only: true
+  # Whether automated scanners may run at all (some programs forbid them).
+  allow_automated_scanning: true
+  # Whether to honour robots.txt (usually irrelevant for security testing).
+  respect_robots: false
+  # Things the operator must NEVER do (these are also enforced in policy).
+  disallowed:
+    - DoS / stress / volumetric / rate-limit testing
+    - social engineering / phishing of staff or users
+    - physical attacks
+    - attacks against the bug-bounty platform itself
+    - testing third-party or out-of-scope assets
+    - mass account creation / spam
+  # Restrict to these vulnerability classes. EMPTY = all standard web classes.
+  # Use lowercase short names, e.g. idor, bola, xss, ssrf, sqli, ssti,
+  # open-redirect, access-control, misconfig, secrets, cors, file-upload, rce.
+  allowed_vuln_classes: []
+  # Optional: known safe test account(s) the program provides (never put real
+  # user creds here; use program-provided test creds only). Stored as notes.
+  test_accounts: []

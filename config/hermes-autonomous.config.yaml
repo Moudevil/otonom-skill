@@ -1,0 +1,87 @@
+# =============================================================================
+#  Hermes config for UNATTENDED autonomous operation.
+#  Merge these keys into  ~/.hermes/config.yaml  on your VPS.
+#  (Do not blindly replace your whole config — merge key by key.)
+#
+#  WHY THIS IS NEEDED: by default Hermes BLOCKS in unattended contexts. Each of
+#  approvals.cron_mode / unattended_mode / single_query_mode defaults to `deny`,
+#  which fails instantly when no human is there to approve — so the loop appears
+#  to "stop". Setting them to `approve` is what lets it run on its own.
+#
+#  SAFETY: autonomy without a sandbox is dangerous. The strongly recommended
+#  setup is the Docker backend (dangerous-command checks are skipped only
+#  because the container contains them) PLUS the always-on floors below:
+#  the hardline blocklist, approvals.deny globs, and allow_private_urls:false.
+# =============================================================================
+
+approvals:
+  # smart = an aux model rates risk; with the docker backend below, terminal
+  # dangerous-command checks are skipped inside the container anyway.
+  # Set to `off` ONLY if you accept full yolo on top of the sandbox.
+  mode: smart                 # smart | manual | off
+  timeout: 300                # seconds; a timeout counts as DENY (fail-closed)
+
+  # The three unattended gates. These MUST be `approve` for the loop to run
+  # without a human. They are the usual reason an "autonomous" run stalls.
+  cron_mode: approve          # cron jobs (primary driver for days-long runs)
+  unattended_mode: approve    # webhook/api/self-started turns
+  single_query_mode: approve  # `hermes chat -q` one-shots
+
+  # ALWAYS-ON FLOOR: these globs are refused even under yolo/off. Keep/extend.
+  # (The built-in hardline blocklist — rm -rf /, fork bombs, mkfs on root,
+  #  dd to /dev/sd* — also always applies and cannot be overridden.)
+  deny:
+    - "rm -rf /*"
+    - "rm -rf ~"
+    - "git push --force*"
+    - "dd if=* of=/dev/*"
+    - "mkfs*"
+    - ":(){*"                 # fork bomb shape
+    # bug-bounty-specific hard NOs (never run these against a target):
+    - "*hping3*--flood*"
+    - "*slowloris*"
+    - "*t50*"
+    - "*--flood*"
+    - "*ab -n 1000000*"       # don't turn a load tester into a DoS
+    - "*masscan*--rate 100000*"
+
+goals:
+  # Raise the per-goal turn budget for long autonomous bursts. When exhausted
+  # the goal auto-pauses; `/goal resume` renews it. Cron does not use this.
+  max_turns: 1000
+
+loops:
+  # Floors/ceilings for /loop if you use it. `--forever` lifts max_ticks.
+  min_interval_seconds: 30
+  max_ticks: 0                # 0 = unlimited (use with --until or LOOP_COMPLETE)
+
+terminal:
+  # STRONGLY RECOMMENDED for unattended bug bounty. The whole engagement runs
+  # inside a disposable container with capabilities dropped. Dangerous-command
+  # approval is skipped inside it because the blast radius is contained.
+  backend: docker             # docker | local | ssh | modal | daytona | ...
+  docker_image: "nousresearch/hermes-sandbox:desktop"
+  docker_forward_env: []      # explicit allowlist only — do NOT forward secrets
+  container_cpu: 2
+  container_memory: 5120      # MB
+  container_disk: 51200       # MB
+  container_persistent: true  # keep loot/ state between ticks
+
+cron:
+  # Keep agents from spawning more cron jobs unless you want that.
+  allow_agent_scheduling: false
+
+security:
+  # Prevent SSRF-to-self and cloud metadata hits. Keep false on a public VPS.
+  allow_private_urls: false
+
+# -----------------------------------------------------------------------------
+#  OPTIONAL: non-secret default for the skill (workspace root). Secrets (API
+#  keys for recon services, etc.) go in ~/.hermes/.env, never here.
+# -----------------------------------------------------------------------------
+skills:
+  config:
+    bugbounty.root: "~/.hermes/bugbounty"
+    bugbounty.tick_budget: 40
+    bugbounty.default_rps: 5
+    bugbounty.monitor: true
