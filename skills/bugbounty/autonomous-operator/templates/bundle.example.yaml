@@ -1,0 +1,15 @@
+# Optional Hermes skill BUNDLE: load the operator + your technique skills with
+# one slash command. Copy to  ~/.hermes/skill-bundles/bb-auto.yaml  then run
+# `/bb-auto` in a Hermes chat (or attach via cron --skill, see docs/SETUP.md).
+name: bb-auto
+description: Autonomous bug-bounty operator plus the technique skills it drives.
+skills:
+  - autonomous-operator
+  # add your own, e.g.:
+  # - subdomain-enum
+  # - http-probe
+  # - nuclei-scan
+instruction: >
+  Operate fully autonomously per the autonomous-operator skill. Never ask the
+  user questions; pick safe in-scope defaults, log them, and keep going until
+  the engagement is complete.
