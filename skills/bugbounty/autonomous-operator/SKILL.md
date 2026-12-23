@@ -124,8 +124,17 @@ Trust the disk, not your memory.
 **4. ADVANCE THE PHASE when the queue is empty for the current phase.**
 Follow the per-phase playbook in **[references/workflow.md]**. In short: at
 `intake` enqueue the in-scope roots as `recon` targets; then step through the
-phases; at `triage`/`verify` validate findings and drop false positives; at
-`report` write each confirmed finding with `templates/report.template.md`.
+phases. The finding-quality phases are delegated to dedicated skills:
+- `triage` + `verify` → the **`finding-validation`** skill (Agents 1+2:
+  adversarial, evidence-first confirm/refute, reproducibility R0–R4). Write the
+  result back with `BB finding set <id> --verdict … --repro … --status
+  validated|rejected`. Run one `delegate_task` subagent per finding for parallel
+  validation when there are many.
+- `report` → the **`finding-audit`** skill (Agent 3: deep audit, narrative
+  strengthening, defensible severity, final report), then `BB finding set <id>
+  --status reported`.
+Only `validated` findings get reported; `rejected` ones are terminal and never
+submitted. See **[references/skill-mapping.md]**.
 
 **5. CLOSE THE TURN so the loop continues.** End your final message with a
 single status line, e.g.:

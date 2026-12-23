@@ -2,10 +2,10 @@
 # Put the names of YOUR existing bugbounty skills here (as `hermes skills list`
 # shows them). Leave a phase empty to let the operator auto-discover or use
 # built-in tools. Multiple skills run in listed order.
-recon:     []     # e.g. [subdomain-enum, asset-discovery]
-probe:     []     # e.g. [http-probe]
-enumerate: []     # e.g. [content-discovery, js-recon]
-scan:      []     # e.g. [nuclei-scan, idor-hunter]
-triage:    []     # usually operator's own judgement
-verify:    []     # e.g. [poc-builder]
-report:    []     # e.g. [report-writer]
+recon:     []                      # e.g. [subdomain-enum, asset-discovery]
+probe:     []                      # e.g. [http-probe]
+enumerate: []                      # e.g. [content-discovery, js-recon]
+scan:      []                      # e.g. [nuclei-scan, idor-hunter]
+triage:    [finding-validation]    # Agents 1+2 adversarial validation
+verify:    [finding-validation]    # same skill drives falsification + repro
+report:    [finding-audit]         # Agent 3 audit + narrative + final report

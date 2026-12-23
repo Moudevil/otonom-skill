@@ -349,13 +349,13 @@ SKILLMAP_STUB = """# Map each workflow phase to the Hermes skill(s) that perform
 # Leave a phase empty to let the operator auto-discover a skill from the
 # `bugbounty` category, or to handle it with built-in tools.
 # Values are Hermes skill names (as shown by skills_list / `hermes skills list`).
-recon: []        # subdomain/asset discovery
-probe: []        # live-host + http probing + tech fingerprint
-enumerate: []    # content/endpoint/param/JS discovery
-scan: []         # vulnerability scanning per allowed class
-triage: []       # validation / dedupe / severity
-verify: []       # minimal non-destructive PoC
-report: []       # writing finding reports
+recon: []                    # subdomain/asset discovery
+probe: []                    # live-host + http probing + tech fingerprint
+enumerate: []                # content/endpoint/param/JS discovery
+scan: []                     # vulnerability scanning per allowed class
+triage: [finding-validation] # Agents 1+2 adversarial validation
+verify: [finding-validation] # falsification + reproducibility (R0-R4)
+report: [finding-audit]      # Agent 3 deep audit + final report
 """
 
 
@@ -712,6 +712,17 @@ def cmd_queue_requeue(args):
 
 SEVERITIES = ["info", "low", "medium", "high", "critical"]
 
+# Finding lifecycle. Terminal statuses end the pipeline for a finding.
+FINDING_STATUSES = ["unverified", "validated", "confirmed", "reported",
+                    "duplicate", "false-positive", "rejected"]
+TERMINAL_STATUSES = {"reported", "duplicate", "false-positive", "rejected"}
+
+# Validation verdicts (from the finding-validation / finding-audit specs).
+VERDICTS = ["CONFIRMED", "PARTIALLY_CONFIRMED", "UNCONFIRMED",
+            "REFUTED", "INCONCLUSIVE"]
+# Reproducibility scale R0..R4 (internal scale, not an industry standard).
+REPROS = ["R0", "R1", "R2", "R3", "R4"]
+
 
 def cmd_finding_add(args):
     d = need_engagement(args.root, args.program)
@@ -748,7 +759,7 @@ def cmd_finding_add(args):
     entry = {
         "id": fid, "title": args.title, "severity": args.severity,
         "target": args.target, "type": args.type, "status": args.status,
-        "file": md_name, "created": now_iso(),
+        "verdict": "", "repro": "", "file": md_name, "created": now_iso(),
     }
     append_jsonl(idx_path, entry)
     log_line(args.root, args.program, "actions",
@@ -768,16 +779,22 @@ def cmd_finding_set(args):
                 r["status"] = args.status
             if args.severity:
                 r["severity"] = args.severity
+            if args.verdict:
+                r["verdict"] = args.verdict
+            if args.repro:
+                r["repro"] = args.repro
             r["updated"] = now_iso()
             hit = r
     if hit is None:
         die("finding %s not found" % args.id)
     rewrite_jsonl(idx_path, rows)
     log_line(args.root, args.program, "actions",
-             "finding %s -> status=%s severity=%s" %
-             (args.id, hit.get("status"), hit.get("severity")))
-    print("updated %s: status=%s severity=%s"
-          % (args.id, hit.get("status"), hit.get("severity")))
+             "finding %s -> status=%s severity=%s verdict=%s repro=%s" %
+             (args.id, hit.get("status"), hit.get("severity"),
+              hit.get("verdict") or "-", hit.get("repro") or "-"))
+    print("updated %s: status=%s severity=%s verdict=%s repro=%s"
+          % (args.id, hit.get("status"), hit.get("severity"),
+             hit.get("verdict") or "-", hit.get("repro") or "-"))
 
 
 def cmd_finding_list(args):
@@ -786,9 +803,9 @@ def cmd_finding_list(args):
     if args.severity:
         rows = [r for r in rows if r.get("severity") == args.severity]
     for r in rows:
-        print("%-7s %-9s %-11s %s  (%s)" % (
+        print("%-7s %-9s %-13s %-16s %s  (%s)" % (
             r.get("id"), r.get("severity"), r.get("status"),
-            r.get("title"), r.get("target")))
+            (r.get("verdict") or "-"), r.get("title"), r.get("target")))
     if not rows:
         print("(no findings yet)")
 
@@ -956,14 +973,16 @@ def cmd_gate(args):
     reasons = []
     pending = sum(1 for r in rows if r.get("status") == "pending")
     inprog = sum(1 for r in rows if r.get("status") == "in_progress")
-    unver = [f.get("id") for f in findings if f.get("status") == "unverified"]
+    open_f = [f.get("id") for f in findings
+              if f.get("status") not in TERMINAL_STATUSES]
     if pending:
         reasons.append("%d queue item(s) still pending" % pending)
     if inprog:
         reasons.append("%d item(s) stuck in_progress (requeue them)" % inprog)
-    if unver:
-        reasons.append("%d finding(s) still unverified: %s"
-                       % (len(unver), ", ".join(unver)))
+    if open_f:
+        reasons.append("%d finding(s) not in a terminal state "
+                       "(reported/duplicate/false-positive/rejected): %s"
+                       % (len(open_f), ", ".join(open_f)))
     if st.get("phase") not in ("report", "done", "monitor"):
         reasons.append("phase is %r, not past triage/verify" % st.get("phase"))
     if st.get("status") == "paused":
@@ -1113,19 +1132,20 @@ def build_parser():
     a.add_argument("--severity", required=True)
     a.add_argument("--target", required=True)
     a.add_argument("--type", default="unknown")
-    a.add_argument("--status", default="unverified",
-                   choices=["unverified", "confirmed", "reported", "duplicate",
-                            "false-positive"])
+    a.add_argument("--status", default="unverified", choices=FINDING_STATUSES)
     a.add_argument("--summary", default="")
     a.add_argument("--from-file", default="")
     a.set_defaults(func=cmd_finding_add)
 
-    a = fsub.add_parser("set", help="update a finding's status/severity")
+    a = fsub.add_parser("set", help="update a finding's status/severity/verdict")
     a.add_argument("program")
     a.add_argument("id")
-    a.add_argument("--status", choices=["unverified", "confirmed", "reported",
-                                        "duplicate", "false-positive"])
+    a.add_argument("--status", choices=FINDING_STATUSES)
     a.add_argument("--severity", choices=SEVERITIES)
+    a.add_argument("--verdict", choices=VERDICTS,
+                   help="validation verdict from finding-validation")
+    a.add_argument("--repro", choices=REPROS,
+                   help="reproducibility level R0..R4")
     a.set_defaults(func=cmd_finding_set)
 
     a = fsub.add_parser("list")

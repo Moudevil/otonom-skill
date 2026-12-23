@@ -25,28 +25,43 @@ multi-day runs survive restarts and context resets.
 ## What's in here
 
 ```
-skills/bugbounty/autonomous-operator/
-  SKILL.md                     # the orchestrator (loaded by Hermes)
-  references/
-    autonomy-policy.md         # the never-stop rules + decision-defaults table
-    workflow.md                # per-phase playbook
-    skill-mapping.md           # map/auto-discover YOUR technique skills
-  templates/
-    scope.example.yaml         # scope template (default-deny, well commented)
-    engagement.example.yaml
-    skill-map.example.yaml
-    report.template.md
-    bundle.example.yaml
-  scripts/
-    bb.py                      # stdlib-only engagement state engine (the "brain on disk")
-    bb_gate.sh                 # deterministic /goal completion gate
+skills/bugbounty/
+  autonomous-operator/           # the orchestrator / never-stop loop
+    SKILL.md
+    references/ (autonomy-policy, workflow, skill-mapping)
+    templates/  (scope.example.yaml, report, skill-map, bundle, engagement)
+    scripts/    (bb.py state engine, bb_gate.sh completion gate)
+  finding-validation/            # Agents 1+2: adversarial, evidence-first validation
+    SKILL.md
+  finding-audit/                 # Agent 3: deep audit + narrative + final report
+    SKILL.md
 config/
   hermes-autonomous.config.yaml  # approvals/sandbox/network settings for unattended runs
 docs/
-  SETUP.md                     # VPS setup, config merge, safety checklist
-  RUNBOOK.md                   # launch (cron/goal/loop), watch, pause, recover
-install.sh                     # copy skill into ~/.hermes/skills/
+  SETUP.md                       # VPS setup, config merge, safety checklist
+  RUNBOOK.md                     # launch (cron/goal/loop), watch, pause, recover
+install.sh                       # copy the 3 skills into ~/.hermes/skills/bugbounty/
 ```
+
+## The finding pipeline
+
+Discovery is yours (recon/probe/enumerate/scan skills); **validation and
+reporting ship here** and the operator delegates to them automatically:
+
+```
+recon → probe → enumerate → scan        (your technique skills, or discovery)
+        → finding-validation             (Agents 1+2: confirm/refute, falsify,
+                                           reproducibility R0–R4, counterarguments)
+        → finding-audit                  (Agent 3: audit, strengthen narrative,
+                                           defensible CVSS, submission-ready report)
+```
+
+Each finding carries a `verdict` (CONFIRMED / PARTIALLY_CONFIRMED / UNCONFIRMED /
+REFUTED / INCONCLUSIVE) and a `repro` level; only `validated` findings are
+reported, and the completion gate refuses "done" until every finding is terminal.
+`finding-validation` and `finding-audit` are your own red-team specs, preserved
+verbatim and wrapped so the operator can run them unattended, in scope, and
+without fabricating results.
 
 ## Quick start
 

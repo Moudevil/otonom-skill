@@ -7,21 +7,26 @@ set -euo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 HERMES_HOME="${HERMES_HOME:-$HOME/.hermes}"
 SKILLS_DIR="$HERMES_HOME/skills/bugbounty"
-SRC="$HERE/skills/bugbounty/autonomous-operator"
 DST="$SKILLS_DIR/autonomous-operator"
 
-echo ">> Hermes home:      $HERMES_HOME"
-echo ">> Installing skill: $DST"
+# The three skills this package ships. Only these are (re)installed, so your
+# OWN existing skills under ~/.hermes/skills/bugbounty/ are never touched.
+SKILLS="autonomous-operator finding-validation finding-audit"
 
-if [ ! -d "$SRC" ]; then
-  echo "!! source skill not found at $SRC" >&2
-  exit 1
-fi
+echo ">> Hermes home:   $HERMES_HOME"
+echo ">> Skills dir:    $SKILLS_DIR"
 
 mkdir -p "$SKILLS_DIR"
-# copy skill (preserve, overwrite skill code but never touch engagement data,
-# which lives under $HERMES_HOME/bugbounty, a different tree)
-cp -R "$SRC" "$SKILLS_DIR/"
+for s in $SKILLS; do
+  src="$HERE/skills/bugbounty/$s"
+  if [ ! -d "$src" ]; then
+    echo "!! source skill not found at $src" >&2
+    exit 1
+  fi
+  rm -rf "$SKILLS_DIR/$s"           # replace this skill only
+  cp -R "$src" "$SKILLS_DIR/"
+  echo "   installed $s"
+done
 chmod +x "$DST/scripts/"*.sh "$DST/scripts/"*.py 2>/dev/null || true
 
 echo ">> Installed. Verifying engine..."

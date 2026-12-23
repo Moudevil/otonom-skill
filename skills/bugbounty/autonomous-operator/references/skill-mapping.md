@@ -15,10 +15,16 @@ recon:     [subdomain-enum, asset-discovery]
 probe:     [http-probe]
 enumerate: [content-discovery, js-recon]
 scan:      [nuclei-scan, idor-hunter]
-triage:    []        # handled by the operator's own judgement
-verify:    []
-report:    [report-writer]
+triage:    [finding-validation]   # shipped: Agents 1+2 adversarial validation
+verify:    [finding-validation]
+report:    [finding-audit]        # shipped: Agent 3 audit + final report
 ```
+
+> `finding-validation` and `finding-audit` ship with this package (installed
+> alongside `autonomous-operator`). They encode the adversarial, evidence-first
+> validation/audit methodology; the operator delegates each finding to them and
+> acts on the verdict. Fill recon/probe/enumerate/scan with YOUR discovery and
+> scanner skills.
 
 Names are exactly as shown by `skills_list` / `hermes skills list`. Multiple
 skills per phase run in listed order. Leave a phase empty to let the operator
